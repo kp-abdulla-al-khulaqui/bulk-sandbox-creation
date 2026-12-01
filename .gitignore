@@ -1,0 +1,5 @@
+node_modules/
+auth.json
+
+# Local config with real emails/passwords — copy config.example.ts to config.ts
+config.ts
