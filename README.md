@@ -28,7 +28,7 @@ Emails are generated as
 | `firstName`    | `Sandbox`        | Applied to every tester                          |
 | `lastName`     | `Tester`         | Applied to every tester                          |
 | `password`     | `Test1234!`      | Used for Password **and** Confirm Password       |
-| `country`      | `USA`            | ISO-3 code matching the Country/Region dropdown  |
+| `country`      | `DEU`            | ISO-3 code matching the Country/Region dropdown  |
 | `count`        | `5`              | How many accounts to create                      |
 | `startIndex`   | `1`              | First index → `sandboxuser1@tester.com`          |
 
