@@ -44,21 +44,38 @@ function buildAccounts(): Account[] {
   return accounts;
 }
 
-/** Open the "New Tester" modal by clicking the add/create button on the page. */
-async function openNewTesterModal(page: Page): Promise<void> {
-  const modal = page.getByTestId("sandbox-tester-new-modal");
-  if (await modal.isVisible().catch(() => false)) return;
-
-  // Try the common ways App Store Connect exposes the "add tester" action.
-  const candidates = [
+/** The common ways App Store Connect exposes the "add tester" action. */
+function addTesterButtonCandidates(page: Page) {
+  return [
     page.getByRole("button", { name: /new tester/i }),
     page.getByRole("button", { name: /add tester/i }),
     page.getByRole("button", { name: /^add$/i }),
     page.getByRole("button", { name: /create/i }),
     page.locator('button[aria-label*="add" i]'),
   ];
+}
 
-  for (const candidate of candidates) {
+/** Wait until the SPA has hydrated enough that the "add tester" button is live. */
+async function waitForAppReady(page: Page, timeoutMs = 30_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    for (const candidate of addTesterButtonCandidates(page)) {
+      if (await candidate.first().isVisible().catch(() => false)) return;
+    }
+    await page.waitForTimeout(500);
+  }
+  throw new Error(
+    'App Store Connect did not become ready (no "add tester" button appeared). ' +
+      "Check that auth.json is still valid (re-run `npm run login`) and that baseUrl is correct."
+  );
+}
+
+/** Open the "New Tester" modal by clicking the add/create button on the page. */
+async function openNewTesterModal(page: Page): Promise<void> {
+  const modal = page.getByTestId("sandbox-tester-new-modal");
+  if (await modal.isVisible().catch(() => false)) return;
+
+  for (const candidate of addTesterButtonCandidates(page)) {
     const btn = candidate.first();
     if (await btn.isVisible().catch(() => false)) {
       await btn.click();
@@ -69,7 +86,7 @@ async function openNewTesterModal(page: Page): Promise<void> {
 
   throw new Error(
     'Could not find the "New Tester" button. Open the modal manually and re-run, ' +
-      "or update the selectors in openNewTesterModal()."
+      "or update the selectors in addTesterButtonCandidates()."
   );
 }
 
@@ -113,6 +130,14 @@ async function main() {
   });
   const page = await context.newPage();
   await page.goto(config.baseUrl, { waitUntil: "domcontentloaded" });
+
+  // App Store Connect is a React SPA. `domcontentloaded` fires before the app
+  // finishes hydrating; interacting with the form during that window silently
+  // fails (DOM values set, but React state never registers them) — which is why
+  // the very first account always failed. Wait until the app is settled and the
+  // "add tester" control is actually on the page before creating anything.
+  await page.waitForLoadState("networkidle").catch(() => {});
+  await waitForAppReady(page);
 
   const results: { email: string; ok: boolean; error?: string }[] = [];
 
